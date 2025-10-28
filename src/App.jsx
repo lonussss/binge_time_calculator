@@ -9,69 +9,83 @@ const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY;
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
 
 function App() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [shows, setShows] = useState([]);
-  const [selectedShows, setSelectedShows] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-  const [searchPerformed, setSearchPerformed] = useState(false);
+  //state management for all components
+  const [searchQuery, setSearchQuery] = useState(''); //User search input
+  const [shows, setShows] = useState([]); //search result from TMDB APi
+  const [selectedShows, setSelectedShows] = useState([]); //Shows added to list
+  const [loading, setLoading] = useState(false); // loading states for API calls
+  const [error, setError] = useState(null); //Error messages from failed API calls
+  const [searchPerformed, setSearchPerformed] = useState(false); //checks whether user has made a search yet
 
-  
+  /*
+   * Searches for TV shows using the TMDB API
+   * Makes an API call with the user's search query and updates the shows state
+   */
+
   const searchShows = async () => {
+    //Don't search if no input
     if (!searchQuery.trim()) return;
 
+    //set loading and clear errors
     setLoading(true);
     setError(null);
-    setSearchPerformed(true);
+    setSearchPerformed(true); //mark that search has been performed
 
     try {
+      //fetch shows from TMDB search endpoint
       const response = await fetch(
         `${TMDB_BASE_URL}/search/tv?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(searchQuery)}`
       );
-
+      //check whether API request was successful
       if (!response.ok) {
         throw new Error('Failed to fetch shows. Check your API key!');
       }
-
+      //parse JSON result and limit to 10 results
       const data = await response.json();
       setShows(data.results.slice(0, 10)); // Limit to 10 results
     } catch (err) {
+      //handle errors
       setError(err.message);
     } finally {
+      //turn off loading state when done
       setLoading(false);
     }
   };
 
   const fetchShowDetails = async (showId) => {
     try {
+      //fetch detailed show information including episode count and runtime
       const response = await fetch(
         `${TMDB_BASE_URL}/tv/${showId}?api_key=${TMDB_API_KEY}`
       );
 
       if (!response.ok) {
+        //check if API request was successful
         throw new Error('Failed to fetch show details');
       }
-
+      //return parsed json data
       return await response.json();
     } catch (err) {
+      //error handling
       console.error('Error fetching show details:', err);
       return null;
     }
   };
 
   const addShow = async (show) => {
-    // Check if already added
+    // Check if already added to prevent duplicate shows being added to the list
     if (selectedShows.some(s => s.id === show.id)) {
       return;
     }
-
+    //get detailed show info
     const details = await fetchShowDetails(show.id);
-    
+    // only add show if details are successfully fetched
     if (details) {
+      //get episode count and runtime info
       const totalEpisodes = details.number_of_episodes || 0;
       const avgRuntime = details.episode_run_time?.[0] || 45; // Default to 45 min if not available
-      const totalMinutes = totalEpisodes * avgRuntime;
-
+      const totalMinutes = totalEpisodes * avgRuntime; //calculation for runtime
+      //add show with information to list
       setSelectedShows([...selectedShows, {
         id: show.id,
         name: show.name,
@@ -83,29 +97,34 @@ function App() {
       }]);
     }
   };
-
+  //removes show from list
   const removeShow = (showId) => {
+    //remove based on matching show id
     setSelectedShows(selectedShows.filter(s => s.id !== showId));
   };
 
   const calculateTotalTime = () => {
+    //sum up all the runtimes from all selected shows
     const totalMinutes = selectedShows.reduce((sum, show) => sum + show.totalMinutes, 0);
+    //convert minutes into days, hours and minutes
     const days = Math.floor(totalMinutes / (60 * 24));
     const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
     const minutes = totalMinutes % 60;
 
     return { totalMinutes, days, hours, minutes };
   };
-
+  //trigger serach when enter key is hit 
   const handleKeyPress = (e) => {
     if (e.key === 'Enter') {
       searchShows();
     }
   };
-
+  //total time calculation
   const totalTime = calculateTotalTime();
 
   return (
+    //html elements 
+    //title
     <div className="app">
       <header className="header">
         <h1> Binge Time Calculator</h1>
